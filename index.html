@@ -6,6 +6,13 @@
 <title>Mi Cesta</title>
 <meta name="claude:search" content="Mi Cesta es una app de lista de la compra que escanea el código de barras de los productos con la cámara del móvil, busca su nombre y suma los precios de la cesta. Cada precio se puede corregir a mano y queda guardado por tienda. Parece una etiqueta de precio de supermercado, amarilla y roja.">
 <meta name="theme-color" content="#ffd400">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mi Cesta">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800;900&display=swap" rel="stylesheet">
 <style>
@@ -41,7 +48,7 @@ input,select{font-size:16px;min-height:44px;border:2px solid var(--line);border-
 <header class="top">
   <div class="wrap">
     <div class="row">
-      <h1>Mi Cesta</h1>
+      <h1>Mi Cesta <button id="installBtn" hidden style="min-height:34px;padding:0 12px;font-size:14px;background:#111;color:#fff;vertical-align:3px;margin-left:6px">Instalar</button></h1>
       <select id="tienda" aria-label="Tienda"></select>
     </div>
     <div class="newshop" id="newshop">
@@ -1008,6 +1015,18 @@ $('tkSave').addEventListener('click', () => {
   render();
   show('comparar'); $('cmpSrc').value = '0'; renderCompare();
 });
+
+/* ---------- Instalar como app ---------- */
+let installEv = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEv = e; $('installBtn').hidden = false; });
+window.addEventListener('appinstalled', () => { installEv = null; $('installBtn').hidden = true; say('Mi Cesta instalada en tu pantalla de inicio 🎉'); });
+$('installBtn').addEventListener('click', async () => {
+  if (!installEv) return;
+  installEv.prompt();
+  try { await installEv.userChoice; } catch(e) {}
+  installEv = null; $('installBtn').hidden = true;
+});
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
 let sayT;
 function say(t){ $('msg').textContent = t; clearTimeout(sayT); if (t) sayT = setTimeout(() => $('msg').textContent = '', 5000); }
