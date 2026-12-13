@@ -56,6 +56,20 @@ input,select{font-size:16px;min-height:44px;border:2px solid var(--line);border-
 </header>
 
 <style>
+.tabs{position:sticky;top:0;z-index:10;background:var(--bg);display:flex;gap:6px;padding:10px 16px;border-bottom:2px solid var(--line)}
+.tabs button{flex:1;background:var(--soft);border:2px solid var(--line);font-size:15px;padding:0 6px}
+.tabs button.on{background:#111;color:#fff;border-color:#111}
+:root[data-theme=dark] .tabs button.on{background:var(--yel);color:#111;border-color:var(--yel)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .tabs button.on{background:var(--yel);color:#111;border-color:var(--yel)}}
+</style>
+<nav class="tabs" aria-label="Secciones">
+  <button data-tab="cesta" class="on">Cesta</button>
+  <button data-tab="productos">Productos</button>
+  <button data-tab="comparar">Comparar</button>
+</nav>
+
+<div id="v-cesta">
+<style>
 .scan{padding:16px 0 8px}
 .cam{position:relative;border-radius:18px;overflow:hidden;background:#111;aspect-ratio:4/3;display:none}
 .cam.on{display:block}
@@ -135,6 +149,44 @@ h2{font-size:20px;font-weight:900;margin:24px 0 6px}
     </div>
   </details>
 </section>
+</div>
+
+<style>
+.search{width:100%;margin:4px 0 6px}
+.it .sub small{display:block;font-size:13px;font-weight:600;color:var(--mute)}
+.it[data-prod]{cursor:pointer}
+.note{color:var(--mute);margin:0 0 10px}
+.hero{background:var(--yel);color:var(--yink);border-radius:16px;padding:14px 16px;margin:6px 0 14px}
+.hero b{font-size:30px;font-weight:900;display:block;line-height:1.1}
+.bars{display:grid;gap:10px;margin:6px 0 4px}
+.bar{display:grid;grid-template-columns:7.5em minmax(0,1fr) auto;gap:4px 10px;align-items:center}
+.bar .bl span{display:block;font-weight:700;overflow-wrap:anywhere}
+.bar .bl small,.bar .pc{color:var(--mute);font-size:13px}
+.bar .bt{height:14px;background:var(--soft);border-radius:7px;overflow:hidden}
+.bar .bt i{display:block;height:100%;background:light-dark(#999,#666);border-radius:7px}
+.bar.best .bt i{background:var(--red)}
+.bar.best b{color:var(--red)}
+.bar .pc{grid-column:3;text-align:right;margin-top:-6px}
+.ok-tag{display:inline-block;background:var(--red);color:#fff;border-radius:6px;padding:0 6px;font-size:12px;font-weight:800;margin-left:6px}
+</style>
+<div id="v-productos" hidden>
+  <section class="wrap">
+    <h2>Mis productos</h2>
+    <input class="search" id="q" type="search" placeholder="Buscar por nombre, formato o código" aria-label="Buscar producto">
+    <ul class="list" id="prods"></ul>
+  </section>
+</div>
+
+<div id="v-comparar" hidden>
+  <section class="wrap" style="padding-bottom:40px">
+    <h2>¿Dónde sale más barata tu cesta?</h2>
+    <p class="note" id="cmpNote"></p>
+    <div id="cmpHero"></div>
+    <div class="bars" id="cmpStores"></div>
+    <h2 id="cmpItemsH">Producto a producto</h2>
+    <ul class="list" id="cmpItems"></ul>
+  </section>
+</div>
 
 <style>
 dialog{border:0;border-radius:20px;padding:0;width:min(520px,calc(100% - 24px));background:var(--bg);color:var(--ink)}
@@ -179,12 +231,40 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
       </div>
     </div>
     <ul class="cmp" id="shCmp"></ul>
+    <div id="shOp"></div>
     <div class="acts">
       <button type="button" class="del" id="shDel" hidden>Quitar</button>
       <button type="button" class="ghost" id="shCancel">Cancelar</button>
       <button type="submit" class="ok" id="shOk">Añadir</button>
     </div>
   </form>
+</dialog>
+
+<style>
+.sh h3{font-size:16px;font-weight:900;margin:16px 0 6px}
+.opn{color:var(--mute);font-size:14px;margin:6px 0 0}
+.op{margin-top:12px;padding:10px 12px;border:2px dashed var(--line);border-radius:12px}
+.op .cmp{margin:4px 0 0}
+.op small{color:var(--mute)}
+.up{color:var(--red)}
+</style>
+<dialog id="prod">
+  <div class="sh">
+    <div class="head">
+      <img id="pdImg" alt="" hidden>
+      <div><b id="pdName" style="font-size:18px"></b><div class="ean" id="pdMeta"></div></div>
+    </div>
+    <h3>Precio por tienda</h3>
+    <div class="bars" id="pdStores"></div>
+    <h3>Historial de precios</h3>
+    <ul class="cmp" id="pdHist"></ul>
+    <div id="pdOp"></div>
+    <div class="acts">
+      <button type="button" class="del" id="pdDel">Borrar</button>
+      <button type="button" class="ghost" id="pdClose">Cerrar</button>
+      <button type="button" class="ok" id="pdAdd">A la cesta</button>
+    </div>
+  </div>
 </dialog>
 
 <dialog id="ask">
@@ -264,7 +344,7 @@ function render(){
       <div class="sub eur">${eur(i.v * i.c)}</div>
       <div class="ctl">
         <div class="qty"><button data-minus="${k}" aria-label="Menos">−</button><span>${i.c}</span><button data-plus="${k}" aria-label="Más">+</button></div>
-        <input class="pvp eur" data-pvp="${k}" inputmode="decimal" value="${num(i.v)}" aria-label="Precio unitario">
+        <input class="pvp eur" data-pvp="${k}" enterkeyhint="done" inputmode="decimal" value="${num(i.v)}" aria-label="Precio unitario">
         <span style="color:var(--mute);font-size:14px">€/ud</span>
       </div>
     </li>`).join('') : '<li class="empty">Escanea el primer producto para empezar 🛒</li>';
@@ -295,7 +375,15 @@ function remember(ean, n, v, q){
   const p = db[ean] || (db[ean] = {n: n, p: {}});
   if (n) p.n = n;
   if (q !== undefined) p.q = q;
-  if (v > 0) p.p[cart.tienda] = {v: v, f: today()};
+  if (v > 0) {
+    const f = today();
+    p.p[cart.tienda] = {v: v, f: f};
+    p.h = p.h || [];
+    const last = [...p.h].reverse().find(x => x.t === cart.tienda);
+    if (last && last.f === f) last.v = v;
+    else if (!last || last.v !== v) p.h.push({t: cart.tienda, v: v, f: f});
+    if (p.h.length > 200) p.h.splice(0, p.h.length - 200);
+  }
   save(K.db, db);
 }
 
@@ -313,6 +401,8 @@ function openSheet(ctx){
   $('shDel').hidden = ctx.edit === undefined;
   $('shOk').textContent = ctx.edit === undefined ? 'Añadir' : 'Guardar';
   renderCmp(ctx.ean);
+  $('shOp').innerHTML = '';
+  if (ctx.ean) loadOp(ctx.ean, 'shOp', () => sheetCtx === ctx && $('sheet').open);
   if (!$('sheet').open) $('sheet').showModal();
   setTimeout(() => (ctx.n ? $('shPvp') : $('shName')).focus(), 60);
 }
@@ -449,6 +539,149 @@ function renderHist(){
   $('hist').innerHTML = hist.length ? hist.slice(0, 20).map(h =>
     `<li><div>${esc(h.t)}<br><span>${dmy(h.f)} · ${h.items.reduce((a, i) => a + i.c, 0)} artículos</span></div><b class="eur">${eur(h.total)}</b></li>`).join('')
     : '<li><span>Aún no has guardado ninguna compra</span></li>';
+  if (!$('v-comparar').hidden) renderCompare();
+}
+
+/* ---------- Pestañas ---------- */
+function show(tab){
+  for (const t of ['cesta', 'productos', 'comparar']) $('v-' + t).hidden = t !== tab;
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  if (tab !== 'cesta' && scanning) stopScan();
+  if (tab === 'productos') renderProds();
+  if (tab === 'comparar') renderCompare();
+  try { localStorage.setItem('micesta.v1.tab', tab); } catch(e) {}
+  window.scrollTo(0, 0);
+}
+document.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) show(b.dataset.tab); });
+
+const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+const pct = (v, min) => Math.round((v / min - 1) * 100);
+
+/* Barras de precio por tienda: rows = [[tienda, precio, textoPequeño]] ordenadas de barata a cara */
+function barsHtml(rows){
+  if (!rows.length) return '<p class="opn">Todavía no tienes precios guardados.</p>';
+  const max = Math.max(...rows.map(r => r[1]));
+  const min = rows[0][1];
+  return rows.map((r, i) => `
+    <div class="bar${i === 0 && rows.length > 1 ? ' best' : ''}">
+      <div class="bl"><span>${esc(r[0])}</span><small>${esc(r[2] || '')}</small></div>
+      <div class="bt"><i style="width:${Math.max(4, r[1] / max * 100)}%"></i></div>
+      <b class="eur">${eur(r[1])}</b>
+      ${i > 0 && min > 0 ? `<small class="pc">+${pct(r[1], min)} %</small>` : ''}
+    </div>`).join('');
+}
+
+/* ---------- Mis productos ---------- */
+function renderProds(){
+  const term = norm($('q').value);
+  const rows = Object.entries(db)
+    .filter(([e, p]) => !term || norm((p.n || '') + ' ' + (p.q || '') + ' ' + e).includes(term))
+    .sort((a, b) => (a[1].n || '').localeCompare(b[1].n || '', 'es'));
+  $('prods').innerHTML = rows.length ? rows.map(([e, p]) => {
+    const pr = Object.entries(p.p || {}).sort((a, b) => a[1].v - b[1].v);
+    const best = pr[0];
+    const small = [p.q, pr.length > 1 ? pr.length + ' tiendas' : ''].filter(Boolean).join(' · ') || e;
+    return `<li class="it" data-prod="${esc(e)}">
+      <div class="n">${esc(p.n || 'Sin nombre')}<small>${esc(small)}</small></div>
+      <div class="sub eur">${best ? eur(best[1].v) : '—'}<small>${best ? esc(best[0]) : 'sin precio'}</small></div>
+    </li>`;
+  }).join('') : `<li class="empty">${term ? 'Nada coincide con esa búsqueda' : 'Aún no tienes productos. Escanea algo en la Cesta 🛒'}</li>`;
+}
+$('q').addEventListener('input', renderProds);
+$('prods').addEventListener('click', e => { const li = e.target.closest('[data-prod]'); if (li) openProd(li.dataset.prod); });
+
+let prodEan = null;
+function openProd(ean){
+  const p = db[ean]; if (!p) return;
+  prodEan = ean;
+  const pr = Object.entries(p.p || {}).sort((a, b) => a[1].v - b[1].v);
+  $('pdName').textContent = p.n || 'Sin nombre';
+  $('pdMeta').textContent = [p.q, pr[0] && unitPrice(p.q, pr[0][1].v), 'Código ' + ean].filter(Boolean).join(' · ');
+  $('pdImg').hidden = !p.img; if (p.img) $('pdImg').src = p.img;
+  $('pdStores').innerHTML = barsHtml(pr.map(([t, r]) => [t, r.v, dmy(r.f)]));
+  const h = p.h || [];
+  $('pdHist').innerHTML = h.length ? h.map((x, i) => {
+    const prev = h.slice(0, i).reverse().find(y => y.t === x.t);
+    const arrow = prev ? (x.v > prev.v ? ' <span class="up">▲</span>' : x.v < prev.v ? ' ▼' : '') : '';
+    return `<li><span>${dmy(x.f)} · ${esc(x.t)}</span><b class="eur">${eur(x.v)}${arrow}</b></li>`;
+  }).reverse().slice(0, 25).join('') : '<li><span>Sin cambios de precio todavía</span></li>';
+  $('pdOp').innerHTML = '';
+  loadOp(ean, 'pdOp', () => prodEan === ean && $('prod').open);
+  $('prod').showModal();
+}
+$('pdClose').addEventListener('click', () => $('prod').close());
+$('prod').addEventListener('close', () => { prodEan = null; });
+$('pdAdd').addEventListener('click', () => { const e = prodEan; $('prod').close(); show('cesta'); lookup(e); });
+$('pdDel').addEventListener('click', () => {
+  const e = prodEan;
+  confirmAsk(`¿Borrar «${db[e] && db[e].n || 'producto'}» y todos sus precios?`, () => { delete db[e]; save(K.db, db); $('prod').close(); renderProds(); });
+});
+
+/* ---------- Comparar la cesta ---------- */
+function renderCompare(){
+  const all = cart.items;
+  const items = all.filter(i => i.ean && db[i.ean] && Object.keys(db[i.ean].p || {}).length);
+  $('cmpHero').innerHTML = ''; $('cmpStores').innerHTML = ''; $('cmpItems').innerHTML = '';
+  $('cmpItemsH').hidden = !items.length;
+  if (!all.length) { $('cmpNote').textContent = 'Tu cesta está vacía. Escanea productos y aquí verás en qué súper te sale más barata.'; return; }
+  if (!items.length) { $('cmpNote').textContent = 'Ningún producto de la cesta tiene precios guardados todavía. Cuantos más escanees en distintas tiendas, mejor comparará.'; return; }
+  const M = items.length;
+  const S = {};
+  let bestSum = 0, curSum = 0;
+  const rows = items.map(i => {
+    const pr = Object.entries(db[i.ean].p).sort((a, b) => a[1].v - b[1].v);
+    for (const [t, r] of pr) { (S[t] = S[t] || {sum: 0, n: 0}); S[t].sum += r.v * i.c; S[t].n++; }
+    bestSum += pr[0][1].v * i.c; curSum += i.v * i.c;
+    return {i, best: pr[0]};
+  });
+  const left = all.length - M;
+  $('cmpNote').textContent = `Comparando ${M} de ${all.length} productos de la cesta${left ? ` (${left} sin código o sin precios guardados)` : ''}.`;
+  const save_ = curSum - bestSum;
+  $('cmpHero').innerHTML = `<div class="hero">Comprando cada producto donde está más barato<b class="eur">${eur(bestSum)}</b>${save_ > 0.005 ? `Ahorrarías ${eur(save_)} frente a lo que llevas en ${esc(cart.tienda)}` : `${esc(cart.tienda)} ya es lo más barato que conoces para esta cesta 👍`}</div>`;
+  const st = Object.entries(S).sort((a, b) => b[1].n - a[1].n || a[1].sum - b[1].sum);
+  const full = st.filter(([, s]) => s.n === M).sort((a, b) => a[1].sum - b[1].sum);
+  const fullHtml = full.length ? barsHtml(full.map(([t, s]) => [t, s.sum, 'cesta completa'])) : '';
+  const part = st.filter(([, s]) => s.n < M);
+  $('cmpStores').innerHTML = (full.length ? '<p class="opn" style="margin:0">Tiendas con precio de todos estos productos:</p>' + fullHtml : '<p class="opn" style="margin:0">Ninguna tienda tiene todavía precio de todos estos productos.</p>')
+    + (part.length ? '<p class="opn">Con precios de solo una parte:</p>' + part.map(([t, s]) => `<div class="bar"><div class="bl"><span>${esc(t)}</span><small>${s.n} de ${M}</small></div><div class="bt"><i style="width:${s.n / M * 100}%"></i></div><b class="eur">${eur(s.sum)}</b></div>`).join('') : '');
+  $('cmpItems').innerHTML = rows.map(({i, best}) => {
+    const diff = (i.v - best[1].v) * i.c;
+    return `<li class="it"><div class="n">${esc(i.n || 'Producto')}<small>${i.c > 1 ? i.c + ' uds · ' : ''}Aquí ${eur(i.v)}${diff > 0.005 ? ` · ahorras ${eur(diff)}` : ''}</small></div>
+      <div class="sub eur">${eur(best[1].v)}<small>${esc(best[0])}${best[0] === cart.tienda ? '<span class="ok-tag">aquí</span>' : ''}</small></div></li>`;
+  }).join('');
+}
+
+/* ---------- Open Prices (precios de la comunidad) ---------- */
+const opCache = {};
+async function openPrices(ean){
+  if (opCache[ean]) return opCache[ean];
+  const ac = new AbortController(); const to = setTimeout(() => ac.abort(), 8000);
+  try {
+    const r = await fetch(`https://prices.openfoodfacts.org/api/v1/prices?product_code=${encodeURIComponent(ean)}&order_by=-date&size=50`, {signal: ac.signal});
+    if (!r.ok) throw new Error(r.status);
+    const j = await r.json();
+    const items = (j.items || []).map(x => {
+      const l = x.location || {};
+      return {v: +x.price, cur: x.currency || 'EUR', f: String(x.date || '').slice(0, 10),
+        shop: l.osm_brand || l.osm_name || 'Tienda', city: l.osm_address_city || '',
+        country: l.osm_address_country || '', cc: String(l.osm_address_country_code || '').toUpperCase(), disc: !!x.price_is_discounted};
+    }).filter(x => x.v > 0);
+    return (opCache[ean] = {total: j.total || items.length, items});
+  } finally { clearTimeout(to); }
+}
+function money(v, cur){ try { return new Intl.NumberFormat('es-ES', {style: 'currency', currency: cur}).format(v); } catch(e) { return num(v) + ' ' + cur; } }
+function opHtml(r){
+  if (!r.items.length) return '<div class="op"><b>Comunidad (Open Prices)</b><p class="opn">Nadie ha subido todavía precios de este producto.</p></div>';
+  const es = r.items.filter(x => x.cc === 'ES' || /espa|spain/i.test(x.country));
+  const list = (es.length ? es : r.items).slice(0, 4);
+  return `<div class="op"><b>Comunidad (Open Prices)</b><br><small>${es.length ? `Últimos precios en España (${es.length})` : 'Sin precios en España; últimos de otros países'}</small>
+    <ul class="cmp">${list.map(x => `<li><span>${esc(x.shop)}${x.city ? ' · ' + esc(x.city) : ''}${!es.length && x.country ? ' · ' + esc(x.country) : ''} · ${dmy(x.f)}${x.disc ? ' · oferta' : ''}</span><b class="eur">${esc(money(x.v, x.cur))}</b></li>`).join('')}</ul></div>`;
+}
+function loadOp(ean, el, still){
+  $(el).innerHTML = '<p class="opn">Buscando precios de la comunidad…</p>';
+  openPrices(ean)
+    .then(r => { if (still()) $(el).innerHTML = opHtml(r); })
+    .catch(() => { if (still()) $(el).innerHTML = '<p class="opn">No se pudo consultar Open Prices ahora mismo.</p>'; });
 }
 
 /* ---------- Copia de seguridad ---------- */
@@ -472,8 +705,14 @@ $('bkLoad').addEventListener('click', () => {
 let sayT;
 function say(t){ $('msg').textContent = t; clearTimeout(sayT); if (t) sayT = setTimeout(() => $('msg').textContent = '', 5000); }
 
+/* Productos guardados antes de la fase 2: crear su historial con el último precio conocido */
+for (const e in db) { const p = db[e]; if (!p.h) p.h = Object.entries(p.p || {}).map(([t, r]) => ({t, v: r.v, f: r.f})).sort((a, b) => a.f.localeCompare(b.f)); }
+save(K.db, db);
+
 if (!shops.includes(cart.tienda)) cart.tienda = shops[0];
 renderShops(); render();
+let startTab = 'cesta'; try { startTab = localStorage.getItem('micesta.v1.tab') || 'cesta'; } catch(e) {}
+show(['cesta', 'productos', 'comparar'].includes(startTab) ? startTab : 'cesta');
 }
 </script>
 </body>
