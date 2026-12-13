@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mi Cesta</title>
+<meta name="claude:search" content="Mi Cesta es una app de lista de la compra que escanea el código de barras de los productos con la cámara del móvil, busca su nombre y suma los precios de la cesta. Cada precio se puede corregir a mano y queda guardado por tienda. Parece una etiqueta de precio de supermercado, amarilla y roja.">
+<meta name="theme-color" content="#ffd400">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121212);--ink:light-dark(#111111,#f2f2f2);--soft:light-dark(#f3f3f0,#1e1e1e);--line:light-dark(#e2e2dc,#2c2c2c);--mute:light-dark(#666,#9a9a9a);--yel:#ffd400;--red:#e5262b;--yink:#111}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border:0;border-radius:12px;padding:0 16px;font-weight:800}
+input,select{font-size:16px;min-height:44px;border:2px solid var(--line);border-radius:12px;padding:0 12px;background:var(--bg)}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.wrap{max-width:720px;margin:0 auto;padding:0 16px}
+.eur{font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--yel);color:var(--yink);padding:14px 0 18px}
+.top .row{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.top h1{margin:0;font-size:22px;font-weight:900;letter-spacing:-.01em}
+.top select{border-color:#111;background:#fff;color:#111;font-weight:600;max-width:60%}
+.total{margin-top:10px;display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
+.total b{font-size:clamp(44px,13vw,64px);line-height:1;font-weight:900;letter-spacing:-.03em}
+.total small{font-weight:600;text-align:right}
+.tag{display:inline-block;background:var(--red);color:#fff;font-weight:800;border-radius:8px;padding:2px 8px;font-size:13px}
+.newshop{display:none;gap:8px;margin-top:10px}
+.newshop.on{display:flex}
+.newshop input{flex:1;border-color:#111;background:#fff;color:#111}
+.newshop button{background:#111;color:#fff}
+</style>
+<header class="top">
+  <div class="wrap">
+    <div class="row">
+      <h1>Mi Cesta</h1>
+      <select id="tienda" aria-label="Tienda"></select>
+    </div>
+    <div class="newshop" id="newshop">
+      <input id="newshopName" placeholder="Nombre de la tienda" aria-label="Nombre de la nueva tienda">
+      <button id="newshopOk">Añadir</button>
+    </div>
+    <div class="total">
+      <b class="eur" id="total">0,00 €</b>
+      <small id="count">Cesta vacía</small>
+    </div>
+  </div>
+</header>
+
+<style>
+.scan{padding:16px 0 8px}
+.cam{position:relative;border-radius:18px;overflow:hidden;background:#111;aspect-ratio:4/3;display:none}
+.cam.on{display:block}
+#reader{width:100%;height:100%}
+#reader video{object-fit:cover}
+.camclose{position:absolute;top:10px;right:10px;z-index:5;background:rgba(0,0,0,.6);color:#fff;min-height:40px}
+.big{width:100%;background:var(--red);color:#fff;font-size:20px;min-height:64px;border-radius:16px;display:flex;align-items:center;justify-content:center;gap:10px}
+.big svg{width:28px;height:28px}
+.alt{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;margin-top:10px}
+.alt button{background:var(--soft);border:2px solid var(--line)}
+.msg{min-height:22px;margin:8px 2px 0;color:var(--mute);font-size:14px}
+</style>
+<section class="scan wrap">
+  <div class="cam" id="cam">
+    <div id="reader"></div>
+    <button class="camclose" id="camClose">Cerrar</button>
+  </div>
+  <button class="big" id="scanBtn">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V4h3M21 7V4h-3M3 17v3h3M21 17v3h-3"/><path d="M7 8v8M10 8v8M13 8v8M16 8v8"/></svg>
+    Escanear producto
+  </button>
+  <div class="alt">
+    <input id="manual" inputmode="numeric" placeholder="Código de barras a mano" aria-label="Código de barras a mano">
+    <button id="manualBtn">Buscar</button>
+    <button id="photoBtn" title="Leer el código desde una foto">Foto</button>
+  </div>
+  <input type="file" id="photo" accept="image/*" capture="environment" hidden>
+  <button id="noCode" style="background:none;color:var(--red);padding:0;margin-top:6px">+ Añadir producto sin código (fruta, a granel…)</button>
+  <p class="msg" id="msg"></p>
+</section>
+
+<style>
+.list{list-style:none;margin:0;padding:0}
+.it{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:12px 0;border-bottom:2px dashed var(--line)}
+.it .n{font-weight:600;cursor:pointer;overflow-wrap:anywhere}
+.it .n small{display:block;color:var(--mute);font-weight:400;font-size:13px}
+.it .sub{font-weight:900;font-size:19px;text-align:right}
+.it .ctl{grid-column:1/-1;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.qty{display:flex;align-items:center;border:2px solid var(--line);border-radius:12px}
+.qty button{background:none;min-width:44px;padding:0;font-size:20px}
+.qty span{min-width:28px;text-align:center;font-weight:800}
+.pvp{width:110px;text-align:right}
+.empty{padding:28px 0;color:var(--mute);text-align:center}
+.foot{display:flex;gap:10px;margin:18px 0 8px}
+.foot .ok{flex:1;background:#111;color:#fff}
+:root[data-theme=dark] .foot .ok{background:var(--yel);color:#111}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .foot .ok{background:var(--yel);color:#111}}
+.foot .ghost{background:var(--soft);border:2px solid var(--line)}
+h2{font-size:20px;font-weight:900;margin:24px 0 6px}
+</style>
+<main class="wrap">
+  <h2>En la cesta</h2>
+  <ul class="list" id="list"></ul>
+  <div class="foot" id="foot">
+    <button class="ok" id="finish">Terminar compra</button>
+    <button class="ghost" id="clear">Vaciar</button>
+  </div>
+</main>
+
+<style>
+.hist{list-style:none;margin:0;padding:0 0 40px}
+.hist li{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.hist li span{color:var(--mute);font-size:14px}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 40px}
+.tools button{background:var(--soft);border:2px solid var(--line);font-weight:600}
+.tools textarea{width:100%;min-height:120px;font:13px/1.4 monospace;border:2px solid var(--line);border-radius:12px;padding:8px;background:var(--bg);color:var(--ink)}
+</style>
+<section class="wrap">
+  <h2>Compras anteriores</h2>
+  <ul class="hist" id="hist"></ul>
+  <details>
+    <summary style="cursor:pointer;color:var(--mute)">Copia de seguridad</summary>
+    <div class="tools">
+      <textarea id="backup" aria-label="Datos de la copia de seguridad" placeholder="Pulsa «Copiar datos» o pega aquí una copia para restaurarla"></textarea>
+      <button id="bkCopy">Copiar datos</button>
+      <button id="bkLoad">Restaurar lo pegado</button>
+    </div>
+  </details>
+</section>
+
+<style>
+dialog{border:0;border-radius:20px;padding:0;width:min(520px,calc(100% - 24px));background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.55)}
+.sh{padding:18px}
+.sh .head{display:flex;gap:12px;align-items:center}
+.sh img{width:64px;height:64px;object-fit:contain;border-radius:10px;background:#fff;flex:none}
+.sh .ean{color:var(--mute);font-size:13px}
+.sh label{display:block;font-weight:600;font-size:14px;margin:12px 0 4px}
+.sh input{width:100%}
+.sh .pr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end}
+.sh .pr input{font-size:28px;font-weight:900;text-align:right;min-height:60px}
+.cmp{margin:10px 0 0;padding:0;list-style:none;font-size:14px}
+.cmp li{display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px dotted var(--line)}
+.cmp li.best b{color:var(--red)}
+.sh .acts{display:flex;gap:8px;margin-top:16px}
+.sh .acts .ok{flex:1;background:var(--red);color:#fff;min-height:52px}
+.sh .acts .ghost{background:var(--soft);border:2px solid var(--line)}
+.sh .del{background:none;color:var(--red);padding:0 8px}
+</style>
+<dialog id="sheet">
+  <form class="sh" id="sheetForm" method="dialog">
+    <div class="head">
+      <img id="shImg" alt="" hidden>
+      <div>
+        <div class="ean" id="shEan"></div>
+        <div id="shLook" class="ean"></div>
+      </div>
+    </div>
+    <label for="shName">Producto</label>
+    <input id="shName" placeholder="Nombre del producto" autocomplete="off">
+    <div class="pr">
+      <div>
+        <label for="shPvp">Precio (PVP)</label>
+        <input id="shPvp" inputmode="decimal" placeholder="0,00" autocomplete="off">
+      </div>
+      <div>
+        <label>Cantidad</label>
+        <div class="qty"><button type="button" id="shMinus" aria-label="Menos">−</button><span id="shQty">1</span><button type="button" id="shPlus" aria-label="Más">+</button></div>
+      </div>
+    </div>
+    <ul class="cmp" id="shCmp"></ul>
+    <div class="acts">
+      <button type="button" class="del" id="shDel" hidden>Quitar</button>
+      <button type="button" class="ghost" id="shCancel">Cancelar</button>
+      <button type="submit" class="ok" id="shOk">Añadir</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="ask">
+  <div class="sh">
+    <p id="askText" style="margin:0 0 8px;font-weight:600"></p>
+    <div class="acts">
+      <button type="button" class="ghost" id="askNo">Cancelar</button>
+      <button type="button" class="ok" id="askYes">Sí</button>
+    </div>
+  </div>
+</dialog>
+
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const K = {db:'micesta.v1.productos', cart:'micesta.v1.cesta', hist:'micesta.v1.historial', shops:'micesta.v1.tiendas'};
+const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch(e) { return d; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = new Intl.NumberFormat('es-ES', {style:'currency', currency:'EUR'});
+const eur = v => fmt.format(v || 0);
+const num = v => (Math.round((v || 0) * 100) / 100).toLocaleString('es-ES', {minimumFractionDigits:2, maximumFractionDigits:2});
+const parsePrice = s => {
+  s = String(s || '').trim().replace(/[€\s]/g, '');
+  if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+  const v = parseFloat(s);
+  return isFinite(v) && v >= 0 ? Math.round(v * 100) / 100 : null;
+};
+const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); };
+const dmy = f => { if (!f) return ''; const [y,m,d] = f.split('-'); return d + '/' + m + '/' + y.slice(2); };
+
+const BASE = ['Mercadona','Carrefour','Lidl','Dia','Alcampo','Eroski','Aldi','Ahorramás','El Corte Inglés','Hipercor','Consum','BM'];
+let shops = load(K.shops, BASE);
+let db = load(K.db, {});
+let cart = load(K.cart, {tienda: shops[0], items: []});
+let hist = load(K.hist, []);
+
+/* ---------- Tiendas ---------- */
+function renderShops(){
+  $('tienda').innerHTML = shops.map(s => `<option${s === cart.tienda ? ' selected' : ''}>${esc(s)}</option>`).join('') + '<option value="__new">+ Otra tienda…</option>';
+}
+$('tienda').addEventListener('change', e => {
+  if (e.target.value === '__new') { $('newshop').classList.add('on'); $('newshopName').focus(); e.target.value = cart.tienda; return; }
+  cart.tienda = e.target.value; save(K.cart, cart); render();
+});
+$('newshopOk').addEventListener('click', () => {
+  const n = $('newshopName').value.trim();
+  if (!n) return;
+  if (!shops.includes(n)) { shops.push(n); save(K.shops, shops); }
+  cart.tienda = n; save(K.cart, cart);
+  $('newshopName').value = ''; $('newshop').classList.remove('on');
+  renderShops(); render();
+});
+
+/* ---------- Cesta ---------- */
+function render(){
+  const items = cart.items;
+  const total = items.reduce((a, i) => a + i.v * i.c, 0);
+  const units = items.reduce((a, i) => a + i.c, 0);
+  $('total').textContent = eur(total);
+  $('count').innerHTML = units ? `${units} ${units === 1 ? 'artículo' : 'artículos'}<br><span class="tag">${esc(cart.tienda)}</span>` : 'Cesta vacía';
+  $('foot').style.display = items.length ? 'flex' : 'none';
+  $('list').innerHTML = items.length ? items.map((i, k) => `
+    <li class="it">
+      <div class="n" data-edit="${k}">${esc(i.n || 'Producto sin nombre')}<small>${i.ean ? esc(i.ean) : 'sin código'}${i.v === 0 ? ' · <b style="color:var(--red)">falta precio</b>' : ''}</small></div>
+      <div class="sub eur">${eur(i.v * i.c)}</div>
+      <div class="ctl">
+        <div class="qty"><button data-minus="${k}" aria-label="Menos">−</button><span>${i.c}</span><button data-plus="${k}" aria-label="Más">+</button></div>
+        <input class="pvp eur" data-pvp="${k}" inputmode="decimal" value="${num(i.v)}" aria-label="Precio unitario">
+        <span style="color:var(--mute);font-size:14px">€/ud</span>
+      </div>
+    </li>`).join('') : '<li class="empty">Escanea el primer producto para empezar 🛒</li>';
+  renderHist();
+}
+$('list').addEventListener('click', e => {
+  const t = e.target.closest('[data-minus],[data-plus],[data-edit]');
+  if (!t) return;
+  if (t.dataset.edit !== undefined) return editItem(+t.dataset.edit);
+  const k = +(t.dataset.minus ?? t.dataset.plus);
+  const it = cart.items[k];
+  if (t.dataset.plus !== undefined) it.c++;
+  else if (it.c > 1) it.c--;
+  else return confirmAsk(`¿Quitar «${it.n || 'producto'}» de la cesta?`, () => { cart.items.splice(k, 1); save(K.cart, cart); render(); });
+  save(K.cart, cart); render();
+});
+$('list').addEventListener('change', e => {
+  const k = e.target.dataset.pvp; if (k === undefined) return;
+  const v = parsePrice(e.target.value);
+  const it = cart.items[+k];
+  if (v === null) { e.target.value = num(it.v); return; }
+  it.v = v; remember(it.ean, it.n, v);
+  save(K.cart, cart); render();
+});
+
+function remember(ean, n, v){
+  if (!ean) return;
+  const p = db[ean] || (db[ean] = {n: n, p: {}});
+  if (n) p.n = n;
+  if (v > 0) p.p[cart.tienda] = {v: v, f: today()};
+  save(K.db, db);
+}
+
+/* ---------- Ficha de producto ---------- */
+let sheetCtx = null;
+function openSheet(ctx){
+  sheetCtx = ctx;
+  $('shEan').textContent = ctx.ean ? 'Código ' + ctx.ean : 'Producto sin código';
+  $('shLook').textContent = ctx.look || '';
+  $('shName').value = ctx.n || '';
+  $('shPvp').value = ctx.v ? num(ctx.v) : '';
+  $('shQty').textContent = ctx.c || 1;
+  $('shImg').hidden = !ctx.img; if (ctx.img) $('shImg').src = ctx.img;
+  $('shDel').hidden = ctx.edit === undefined;
+  $('shOk').textContent = ctx.edit === undefined ? 'Añadir' : 'Guardar';
+  renderCmp(ctx.ean);
+  if (!$('sheet').open) $('sheet').showModal();
+  setTimeout(() => (ctx.n ? $('shPvp') : $('shName')).focus(), 60);
+}
+function renderCmp(ean){
+  const p = ean && db[ean] && db[ean].p;
+  const rows = p ? Object.entries(p).sort((a, b) => a[1].v - b[1].v) : [];
+  $('shCmp').innerHTML = rows.length ? '<li style="border:0;font-weight:800">Precios que tienes guardados</li>' + rows.map(([t, r], i) =>
+    `<li class="${i === 0 && rows.length > 1 ? 'best' : ''}"><span>${esc(t)} · ${dmy(r.f)}</span><b class="eur">${eur(r.v)}</b></li>`).join('') : '';
+}
+$('shMinus').addEventListener('click', () => { const q = +$('shQty').textContent; if (q > 1) $('shQty').textContent = q - 1; });
+$('shPlus').addEventListener('click', () => { $('shQty').textContent = +$('shQty').textContent + 1; });
+$('shCancel').addEventListener('click', () => $('sheet').close());
+$('shDel').addEventListener('click', () => { cart.items.splice(sheetCtx.edit, 1); save(K.cart, cart); $('sheet').close(); render(); });
+$('sheetForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const n = $('shName').value.trim();
+  let v = parsePrice($('shPvp').value);
+  if (v === null) v = 0;
+  const c = +$('shQty').textContent || 1;
+  const ean = sheetCtx.ean || null;
+  if (sheetCtx.edit !== undefined) {
+    Object.assign(cart.items[sheetCtx.edit], {n, v, c});
+  } else {
+    const same = ean && cart.items.find(i => i.ean === ean && i.v === v);
+    if (same) same.c += c; else cart.items.unshift({ean, n, v, c});
+  }
+  remember(ean, n, v);
+  save(K.cart, cart); $('sheet').close(); render();
+  say(v ? `Añadido: ${n || 'producto'} · ${eur(v * c)}` : 'Añadido sin precio: puedes ponerlo luego en la cesta');
+});
+function editItem(k){
+  const i = cart.items[k];
+  openSheet({ean: i.ean, n: i.n, v: i.v, c: i.c, edit: k, img: i.ean && db[i.ean] && db[i.ean].img});
+}
+
+/* ---------- Búsqueda de un código ---------- */
+async function lookup(ean){
+  ean = String(ean).replace(/\D/g, '');
+  if (ean.length < 6) { say('Ese código parece incompleto'); return; }
+  try { navigator.vibrate && navigator.vibrate(60); } catch(e) {}
+  const known = db[ean];
+  const here = known && known.p[cart.tienda];
+  const other = known && Object.values(known.p).sort((a, b) => b.f.localeCompare(a.f))[0];
+  const ctx = {ean, n: known && known.n, img: known && known.img, v: here ? here.v : null,
+    look: here ? `Último precio aquí: ${dmy(here.f)}` : (other ? 'Sin precio en esta tienda todavía' : '')};
+  if (ctx.n) return openSheet(ctx);
+  ctx.look = 'Buscando el producto…';
+  openSheet(ctx);
+  try {
+    const ac = new AbortController(); const to = setTimeout(() => ac.abort(), 7000);
+    const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${ean}.json?fields=product_name,product_name_es,brands,quantity,image_small_url`, {signal: ac.signal});
+    clearTimeout(to);
+    const j = await r.json();
+    if (sheetCtx !== ctx) return;
+    if (j && j.status === 1 && j.product) {
+      const p = j.product;
+      const name = [p.product_name_es || p.product_name, p.brands && p.brands.split(',')[0], p.quantity].filter(Boolean).join(' · ');
+      if (!$('shName').value) $('shName').value = name;
+      if (p.image_small_url) { $('shImg').src = p.image_small_url; $('shImg').hidden = false; db[ean] = db[ean] || {n: name, p: {}}; db[ean].img = p.image_small_url; save(K.db, db); }
+      $('shLook').textContent = 'Encontrado en Open Food Facts';
+    } else {
+      $('shLook').textContent = 'No está en la base de datos: escribe el nombre';
+    }
+  } catch(e) {
+    if (sheetCtx === ctx) $('shLook').textContent = 'Sin conexión: escribe el nombre a mano';
+  }
+}
+
+/* ---------- Escáner ---------- */
+let qr = null, scanning = false, lastCode = '', lastAt = 0;
+function getQr(){
+  if (qr) return qr;
+  if (!window.Html5Qrcode) { say('No se pudo cargar el lector. Revisa la conexión.'); return null; }
+  const F = Html5QrcodeSupportedFormats;
+  qr = new Html5Qrcode('reader', {verbose: false,
+    formatsToSupport: [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128, F.ITF],
+    experimentalFeatures: {useBarCodeDetectorIfSupported: true}});
+  return qr;
+}
+async function startScan(){
+  const q = getQr(); if (!q || scanning) return;
+  $('cam').classList.add('on'); $('scanBtn').style.display = 'none';
+  try {
+    await q.start({facingMode: 'environment'}, {fps: 12, qrbox: (w, h) => ({width: Math.floor(w * .8), height: Math.floor(h * .45)})}, onCode, () => {});
+    scanning = true; say('Apunta al código de barras');
+  } catch(e) {
+    stopScan(); say('No se pudo abrir la cámara. Usa «Foto» o escribe el código.');
+  }
+}
+async function stopScan(){
+  try { if (scanning) await qr.stop(); } catch(e) {}
+  scanning = false;
+  $('cam').classList.remove('on'); $('scanBtn').style.display = '';
+}
+function onCode(code){
+  const now = Date.now();
+  if (code === lastCode && now - lastAt < 2500) return;
+  lastCode = code; lastAt = now;
+  stopScan(); lookup(code);
+}
+$('scanBtn').addEventListener('click', startScan);
+$('camClose').addEventListener('click', stopScan);
+$('manualBtn').addEventListener('click', () => { const v = $('manual').value; $('manual').value = ''; lookup(v); });
+$('manual').addEventListener('keydown', e => { if (e.key === 'Enter') $('manualBtn').click(); });
+$('photoBtn').addEventListener('click', () => $('photo').click());
+$('photo').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  const q = getQr(); if (!q) return;
+  if (scanning) await stopScan();
+  say('Leyendo la foto…');
+  try { const code = await q.scanFile(f, false); say(''); lookup(code); }
+  catch(err) { say('No encontré un código en la foto. Prueba más cerca y con luz.'); }
+});
+$('noCode').addEventListener('click', () => openSheet({ean: null, look: 'Escribe el nombre y el precio'}));
+
+/* ---------- Terminar / vaciar ---------- */
+let askFn = null;
+function confirmAsk(text, fn){ $('askText').textContent = text; askFn = fn; $('ask').showModal(); }
+$('askNo').addEventListener('click', () => $('ask').close());
+$('askYes').addEventListener('click', () => { $('ask').close(); if (askFn) askFn(); });
+$('clear').addEventListener('click', () => confirmAsk('¿Vaciar la cesta sin guardarla?', () => { cart.items = []; save(K.cart, cart); render(); }));
+$('finish').addEventListener('click', () => {
+  const total = cart.items.reduce((a, i) => a + i.v * i.c, 0);
+  confirmAsk(`¿Guardar esta compra en ${cart.tienda} por ${eur(total)}?`, () => {
+    hist.unshift({f: today(), t: cart.tienda, total: Math.round(total * 100) / 100, items: cart.items});
+    save(K.hist, hist); cart.items = []; save(K.cart, cart); render();
+    say('Compra guardada ✔');
+  });
+});
+function renderHist(){
+  $('hist').innerHTML = hist.length ? hist.slice(0, 20).map(h =>
+    `<li><div>${esc(h.t)}<br><span>${dmy(h.f)} · ${h.items.reduce((a, i) => a + i.c, 0)} artículos</span></div><b class="eur">${eur(h.total)}</b></li>`).join('')
+    : '<li><span>Aún no has guardado ninguna compra</span></li>';
+}
+
+/* ---------- Copia de seguridad ---------- */
+$('bkCopy').addEventListener('click', async () => {
+  const data = JSON.stringify({v: 1, shops, db, hist});
+  $('backup').value = data;
+  try { await navigator.clipboard.writeText(data); say('Datos copiados al portapapeles'); } catch(e) { $('backup').select(); say('Selecciona el texto y cópialo'); }
+});
+$('bkLoad').addEventListener('click', () => {
+  try {
+    const d = JSON.parse($('backup').value);
+    if (!d || !d.db) throw 0;
+    confirmAsk('¿Sustituir tus datos por los de esta copia?', () => {
+      shops = d.shops || shops; db = d.db; hist = d.hist || [];
+      save(K.shops, shops); save(K.db, db); save(K.hist, hist);
+      renderShops(); render(); say('Copia restaurada');
+    });
+  } catch(e) { say('Ese texto no es una copia válida'); }
+});
+
+let sayT;
+function say(t){ $('msg').textContent = t; clearTimeout(sayT); if (t) sayT = setTimeout(() => $('msg').textContent = '', 5000); }
+
+if (!shops.includes(cart.tienda)) cart.tienda = shops[0];
+renderShops(); render();
+}
+</script>
+</body>
+</html>
