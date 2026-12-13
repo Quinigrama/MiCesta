@@ -57,7 +57,8 @@ input,select{font-size:16px;min-height:44px;border:2px solid var(--line);border-
 
 <style>
 .tabs{position:sticky;top:0;z-index:10;background:var(--bg);display:flex;gap:6px;padding:10px 16px;border-bottom:2px solid var(--line)}
-.tabs button{flex:1;background:var(--soft);border:2px solid var(--line);font-size:15px;padding:0 6px}
+.tabs{gap:4px!important;padding:10px 10px!important}
+.tabs button{flex:1;background:var(--soft);border:2px solid var(--line);font-size:14px;padding:0 4px;border-radius:10px}
 .tabs button.on{background:#111;color:#fff;border-color:#111}
 :root[data-theme=dark] .tabs button.on{background:var(--yel);color:#111;border-color:var(--yel)}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .tabs button.on{background:var(--yel);color:#111;border-color:var(--yel)}}
@@ -66,6 +67,7 @@ input,select{font-size:16px;min-height:44px;border:2px solid var(--line);border-
   <button data-tab="cesta" class="on">Cesta</button>
   <button data-tab="productos">Productos</button>
   <button data-tab="comparar">Comparar</button>
+  <button data-tab="tickets">Tickets</button>
 </nav>
 
 <div id="v-cesta">
@@ -179,7 +181,8 @@ h2{font-size:20px;font-weight:900;margin:24px 0 6px}
 
 <div id="v-comparar" hidden>
   <section class="wrap" style="padding-bottom:40px">
-    <h2>¿Dónde sale más barata tu cesta?</h2>
+    <h2 id="cmpTitle">¿Dónde sale más barata tu cesta?</h2>
+    <select id="cmpSrc" aria-label="Qué comparar" style="width:100%;margin:0 0 10px"></select>
     <p class="note" id="cmpNote"></p>
     <div id="cmpHero"></div>
     <div class="bars" id="cmpStores"></div>
@@ -248,6 +251,68 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 .op small{color:var(--mute)}
 .up{color:var(--red)}
 </style>
+<style>
+.tkhead{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin:8px 0 12px}
+.tkhead label,.tkcfg label{font-weight:600;font-size:14px;display:grid;gap:4px}
+.tl{padding:12px 0;border-bottom:2px dashed var(--line);display:grid;gap:8px}
+.tl .tt{font-weight:700;font-family:ui-monospace,Menlo,monospace;font-size:14px;overflow-wrap:anywhere}
+.tl .tt small{display:block;font-family:Archivo,system-ui,sans-serif;font-weight:400;color:var(--mute)}
+.tl .tr{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.tl .tr input{width:64px;text-align:right}
+.tl .tr .pv{width:96px}
+.tl .tr b{margin-left:auto;font-size:18px;font-weight:900}
+.tl select{width:100%}
+.tl select.m{border-color:var(--red)}
+.tl.desc{opacity:.6}
+.tkcfg{display:grid;gap:10px;padding:10px 0}
+.tkcfg .row{display:flex;gap:8px}
+.tkcfg .row input{flex:1}
+.tkcfg button{background:#111;color:#fff}
+:root[data-theme=dark] .tkcfg button{background:var(--yel);color:#111}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .tkcfg button{background:var(--yel);color:#111}}
+.spin{display:inline-block;width:18px;height:18px;border:3px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp 1s linear infinite;vertical-align:-3px;margin-right:6px}
+@keyframes sp{to{transform:rotate(360deg)}}
+</style>
+<div id="v-tickets" hidden>
+  <section class="wrap" style="padding:8px 16px 40px">
+    <h2>Subir un ticket</h2>
+    <p class="note">Haz una foto al ticket entero; si es muy largo, sube varias fotos a la vez. Gemini lo lee y tú solo revisas y confirmas.</p>
+    <button class="big" id="tkBtn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/></svg>
+      Elegir foto del ticket
+    </button>
+    <input type="file" id="tkFile" accept="image/*" multiple hidden>
+    <p class="msg" id="tkMsg"></p>
+
+    <div id="tkReview" hidden>
+      <div class="tkhead">
+        <label>Tienda <select id="tkShop"></select></label>
+        <label>Fecha <input type="date" id="tkDate"></label>
+      </div>
+      <div id="tkCheck"></div>
+      <p class="note">Empareja cada línea con su producto. La app recuerda tu elección para los próximos tickets de esa tienda.</p>
+      <ul class="list" id="tkLines"></ul>
+      <div class="foot" style="display:flex">
+        <button class="ok" id="tkSave">Guardar y comparar</button>
+        <button class="ghost" id="tkCancel">Descartar</button>
+      </div>
+    </div>
+
+    <details id="tkCfg" style="margin-top:18px">
+      <summary style="cursor:pointer;font-weight:700">Clave de Gemini</summary>
+      <div class="tkcfg">
+        <p class="note" style="margin:0">Consíguela gratis en aistudio.google.com/apikey (botón «Create API key») y pégala aquí. Se guarda solo en este móvil.</p>
+        <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--red);font-weight:700">Abrir Google AI Studio</a>
+        <div class="row">
+          <input id="tkKey" type="password" placeholder="Pega aquí tu clave" autocomplete="off" aria-label="Clave de la API de Gemini">
+          <button id="tkKeySave">Guardar</button>
+        </div>
+        <small id="tkModel" style="color:var(--mute)"></small>
+      </div>
+    </details>
+  </section>
+</div>
+
 <dialog id="prod">
   <div class="sh">
     <div class="head">
@@ -281,7 +346,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 <script>
 {
 const $ = id => document.getElementById(id);
-const K = {db:'micesta.v1.productos', cart:'micesta.v1.cesta', hist:'micesta.v1.historial', shops:'micesta.v1.tiendas'};
+const K = {db:'micesta.v1.productos', cart:'micesta.v1.cesta', hist:'micesta.v1.historial', shops:'micesta.v1.tiendas', alias:'micesta.v1.alias', key:'micesta.v1.gemini', model:'micesta.v1.modelo'};
 const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch(e) { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch(e) {} };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -312,6 +377,7 @@ let shops = load(K.shops, BASE);
 let db = load(K.db, {});
 let cart = load(K.cart, {tienda: shops[0], items: []});
 let hist = load(K.hist, []);
+let alias = load(K.alias, {});
 
 /* ---------- Tiendas ---------- */
 function renderShops(){
@@ -340,7 +406,7 @@ function render(){
   $('foot').style.display = items.length ? 'flex' : 'none';
   $('list').innerHTML = items.length ? items.map((i, k) => `
     <li class="it">
-      <div class="n" data-edit="${k}">${esc(i.n || 'Producto sin nombre')}<small>${[i.q, unitPrice(i.q, i.v)].filter(Boolean).map(esc).join(' · ') || (i.ean ? esc(i.ean) : 'sin código')}${i.v === 0 ? ' · <b style="color:var(--red)">falta precio</b>' : ''}</small></div>
+      <div class="n" data-edit="${k}">${esc(i.n || 'Producto sin nombre')}<small>${[i.q, unitPrice(i.q, i.v)].filter(Boolean).map(esc).join(' · ') || (isCode(i.ean) ? esc(i.ean) : 'sin código')}${i.v === 0 ? ' · <b style="color:var(--red)">falta precio</b>' : ''}</small></div>
       <div class="sub eur">${eur(i.v * i.c)}</div>
       <div class="ctl">
         <div class="qty"><button data-minus="${k}" aria-label="Menos">−</button><span>${i.c}</span><button data-plus="${k}" aria-label="Más">+</button></div>
@@ -370,28 +436,33 @@ $('list').addEventListener('change', e => {
   save(K.cart, cart); render();
 });
 
-function remember(ean, n, v, q){
+function remember(ean, n, v, q, t, f){
   if (!ean) return;
-  const p = db[ean] || (db[ean] = {n: n, p: {}});
+  t = t || cart.tienda; f = f || today();
+  const p = db[ean] || (db[ean] = {n: n, p: {}, h: []});
   if (n) p.n = n;
   if (q !== undefined) p.q = q;
   if (v > 0) {
-    const f = today();
-    p.p[cart.tienda] = {v: v, f: f};
+    const cur = p.p[t];
+    if (!cur || cur.f <= f) p.p[t] = {v: v, f: f};
     p.h = p.h || [];
-    const last = [...p.h].reverse().find(x => x.t === cart.tienda);
-    if (last && last.f === f) last.v = v;
-    else if (!last || last.v !== v) p.h.push({t: cart.tienda, v: v, f: f});
+    const sameDay = p.h.find(x => x.t === t && x.f === f);
+    if (sameDay) sameDay.v = v;
+    else {
+      const prev = p.h.filter(x => x.t === t && x.f < f).pop();
+      if (!prev || prev.v !== v) { p.h.push({t: t, v: v, f: f}); p.h.sort((x, y) => x.f.localeCompare(y.f)); }
+    }
     if (p.h.length > 200) p.h.splice(0, p.h.length - 200);
   }
   save(K.db, db);
 }
+const isCode = e => /^\d+$/.test(e || '');
 
 /* ---------- Ficha de producto ---------- */
 let sheetCtx = null;
 function openSheet(ctx){
   sheetCtx = ctx;
-  $('shEan').textContent = ctx.ean ? 'Código ' + ctx.ean : 'Producto sin código';
+  $('shEan').textContent = isCode(ctx.ean) ? 'Código ' + ctx.ean : 'Producto sin código';
   $('shLook').textContent = ctx.look || '';
   $('shName').value = ctx.n || '';
   $('shFmt').value = ctx.q || '';
@@ -402,7 +473,7 @@ function openSheet(ctx){
   $('shOk').textContent = ctx.edit === undefined ? 'Añadir' : 'Guardar';
   renderCmp(ctx.ean);
   $('shOp').innerHTML = '';
-  if (ctx.ean) loadOp(ctx.ean, 'shOp', () => sheetCtx === ctx && $('sheet').open);
+  if (isCode(ctx.ean)) loadOp(ctx.ean, 'shOp', () => sheetCtx === ctx && $('sheet').open);
   if (!$('sheet').open) $('sheet').showModal();
   setTimeout(() => (ctx.n ? $('shPvp') : $('shName')).focus(), 60);
 }
@@ -536,19 +607,20 @@ $('finish').addEventListener('click', () => {
   });
 });
 function renderHist(){
-  $('hist').innerHTML = hist.length ? hist.slice(0, 20).map(h =>
-    `<li><div>${esc(h.t)}<br><span>${dmy(h.f)} · ${h.items.reduce((a, i) => a + i.c, 0)} artículos</span></div><b class="eur">${eur(h.total)}</b></li>`).join('')
+  $('hist').innerHTML = hist.length ? hist.slice(0, 20).map((h, k) =>
+    `<li data-h="${k}" style="cursor:pointer"><div>${h.src === 'ticket' ? 'Ticket · ' : ''}${esc(h.t)}<br><span>${dmy(h.f)} · ${h.items.reduce((a, i) => a + i.c, 0)} artículos</span></div><b class="eur">${eur(h.total)}</b></li>`).join('')
     : '<li><span>Aún no has guardado ninguna compra</span></li>';
   if (!$('v-comparar').hidden) renderCompare();
 }
 
 /* ---------- Pestañas ---------- */
 function show(tab){
-  for (const t of ['cesta', 'productos', 'comparar']) $('v-' + t).hidden = t !== tab;
+  for (const t of ['cesta', 'productos', 'comparar', 'tickets']) $('v-' + t).hidden = t !== tab;
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   if (tab !== 'cesta' && scanning) stopScan();
   if (tab === 'productos') renderProds();
   if (tab === 'comparar') renderCompare();
+  if (tab === 'tickets') tkInit();
   try { localStorage.setItem('micesta.v1.tab', tab); } catch(e) {}
   window.scrollTo(0, 0);
 }
@@ -596,7 +668,7 @@ function openProd(ean){
   prodEan = ean;
   const pr = Object.entries(p.p || {}).sort((a, b) => a[1].v - b[1].v);
   $('pdName').textContent = p.n || 'Sin nombre';
-  $('pdMeta').textContent = [p.q, pr[0] && unitPrice(p.q, pr[0][1].v), 'Código ' + ean].filter(Boolean).join(' · ');
+  $('pdMeta').textContent = [p.q, pr[0] && unitPrice(p.q, pr[0][1].v), isCode(ean) ? 'Código ' + ean : 'sin código'].filter(Boolean).join(' · ');
   $('pdImg').hidden = !p.img; if (p.img) $('pdImg').src = p.img;
   $('pdStores').innerHTML = barsHtml(pr.map(([t, r]) => [t, r.v, dmy(r.f)]));
   const h = p.h || [];
@@ -606,25 +678,47 @@ function openProd(ean){
     return `<li><span>${dmy(x.f)} · ${esc(x.t)}</span><b class="eur">${eur(x.v)}${arrow}</b></li>`;
   }).reverse().slice(0, 25).join('') : '<li><span>Sin cambios de precio todavía</span></li>';
   $('pdOp').innerHTML = '';
-  loadOp(ean, 'pdOp', () => prodEan === ean && $('prod').open);
+  if (isCode(ean)) loadOp(ean, 'pdOp', () => prodEan === ean && $('prod').open);
   $('prod').showModal();
 }
 $('pdClose').addEventListener('click', () => $('prod').close());
 $('prod').addEventListener('close', () => { prodEan = null; });
-$('pdAdd').addEventListener('click', () => { const e = prodEan; $('prod').close(); show('cesta'); lookup(e); });
+$('pdAdd').addEventListener('click', () => {
+  const e = prodEan; $('prod').close(); show('cesta');
+  if (isCode(e)) return lookup(e);
+  const p = db[e], here = p.p[cart.tienda];
+  openSheet({ean: e, n: p.n, q: p.q, v: here ? here.v : null, look: here ? `Último precio aquí: ${dmy(here.f)}` : ''});
+});
 $('pdDel').addEventListener('click', () => {
   const e = prodEan;
   confirmAsk(`¿Borrar «${db[e] && db[e].n || 'producto'}» y todos sus precios?`, () => { delete db[e]; save(K.db, db); $('prod').close(); renderProds(); });
 });
 
-/* ---------- Comparar la cesta ---------- */
+/* ---------- Comparar: la cesta actual o una compra/ticket guardado ---------- */
+function fillCmpSrc(){
+  const sel = $('cmpSrc'), keep = sel.value;
+  sel.innerHTML = `<option value="cesta">Cesta actual · ${esc(cart.tienda)} · ${eur(cart.items.reduce((a, i) => a + i.v * i.c, 0))}</option>`
+    + hist.slice(0, 30).map((x, k) => `<option value="${k}">${x.src === 'ticket' ? 'Ticket' : 'Compra'} ${dmy(x.f)} · ${esc(x.t)} · ${eur(x.total)}</option>`).join('');
+  sel.value = [...sel.options].some(o => o.value === keep) ? keep : 'cesta';
+}
+$('cmpSrc').addEventListener('change', renderCompare);
+$('hist').addEventListener('click', e => {
+  const li = e.target.closest('[data-h]'); if (!li) return;
+  show('comparar'); $('cmpSrc').value = li.dataset.h; renderCompare();
+});
 function renderCompare(){
-  const all = cart.items;
+  fillCmpSrc();
+  const src = $('cmpSrc').value;
+  const fromHist = src !== 'cesta' && hist[+src];
+  const all = fromHist ? fromHist.items : cart.items;
+  const tienda = fromHist ? fromHist.t : cart.tienda;
+  const what = fromHist ? (fromHist.src === 'ticket' ? 'este ticket' : 'esta compra') : 'la cesta';
+  $('cmpTitle').textContent = fromHist ? `¿Dónde te habría salido más barato ${what}?` : '¿Dónde sale más barata tu cesta?';
   const items = all.filter(i => i.ean && db[i.ean] && Object.keys(db[i.ean].p || {}).length);
   $('cmpHero').innerHTML = ''; $('cmpStores').innerHTML = ''; $('cmpItems').innerHTML = '';
   $('cmpItemsH').hidden = !items.length;
-  if (!all.length) { $('cmpNote').textContent = 'Tu cesta está vacía. Escanea productos y aquí verás en qué súper te sale más barata.'; return; }
-  if (!items.length) { $('cmpNote').textContent = 'Ningún producto de la cesta tiene precios guardados todavía. Cuantos más escanees en distintas tiendas, mejor comparará.'; return; }
+  if (!all.length) { $('cmpNote').textContent = 'Tu cesta está vacía. Escanea productos, o elige arriba una compra o ticket guardado.'; return; }
+  if (!items.length) { $('cmpNote').textContent = `Ningún producto de ${what} tiene precios guardados todavía. Cuantos más escanees o tickets subas de distintas tiendas, mejor comparará.`; return; }
   const M = items.length;
   const S = {};
   let bestSum = 0, curSum = 0;
@@ -635,9 +729,10 @@ function renderCompare(){
     return {i, best: pr[0]};
   });
   const left = all.length - M;
-  $('cmpNote').textContent = `Comparando ${M} de ${all.length} productos de la cesta${left ? ` (${left} sin código o sin precios guardados)` : ''}.`;
+  $('cmpNote').textContent = `Comparando ${M} de ${all.length} productos${left ? ` (${left} sin emparejar o sin precios guardados)` : ''}.`;
   const save_ = curSum - bestSum;
-  $('cmpHero').innerHTML = `<div class="hero">Comprando cada producto donde está más barato<b class="eur">${eur(bestSum)}</b>${save_ > 0.005 ? `Ahorrarías ${eur(save_)} frente a lo que llevas en ${esc(cart.tienda)}` : `${esc(cart.tienda)} ya es lo más barato que conoces para esta cesta 👍`}</div>`;
+  const verb = fromHist ? `Te habrías ahorrado ${eur(save_)} frente a lo que pagaste en ${esc(tienda)}` : `Ahorrarías ${eur(save_)} frente a lo que llevas en ${esc(tienda)}`;
+  $('cmpHero').innerHTML = `<div class="hero">Comprando cada producto donde está más barato<b class="eur">${eur(bestSum)}</b>${save_ > 0.005 ? verb : `${esc(tienda)} ya es lo más barato que conoces para ${what} 👍`}</div>`;
   const st = Object.entries(S).sort((a, b) => b[1].n - a[1].n || a[1].sum - b[1].sum);
   const full = st.filter(([, s]) => s.n === M).sort((a, b) => a[1].sum - b[1].sum);
   const fullHtml = full.length ? barsHtml(full.map(([t, s]) => [t, s.sum, 'cesta completa'])) : '';
@@ -646,8 +741,8 @@ function renderCompare(){
     + (part.length ? '<p class="opn">Con precios de solo una parte:</p>' + part.map(([t, s]) => `<div class="bar"><div class="bl"><span>${esc(t)}</span><small>${s.n} de ${M}</small></div><div class="bt"><i style="width:${s.n / M * 100}%"></i></div><b class="eur">${eur(s.sum)}</b></div>`).join('') : '');
   $('cmpItems').innerHTML = rows.map(({i, best}) => {
     const diff = (i.v - best[1].v) * i.c;
-    return `<li class="it"><div class="n">${esc(i.n || 'Producto')}<small>${i.c > 1 ? i.c + ' uds · ' : ''}Aquí ${eur(i.v)}${diff > 0.005 ? ` · ahorras ${eur(diff)}` : ''}</small></div>
-      <div class="sub eur">${eur(best[1].v)}<small>${esc(best[0])}${best[0] === cart.tienda ? '<span class="ok-tag">aquí</span>' : ''}</small></div></li>`;
+    return `<li class="it"><div class="n">${esc(db[i.ean].n || i.n || 'Producto')}<small>${i.c > 1 ? i.c + ' uds · ' : ''}${fromHist ? 'Pagaste' : 'Aquí'} ${eur(i.v)}${diff > 0.005 ? ` · ${fromHist ? 'podías ahorrar' : 'ahorras'} ${eur(diff)}` : ''}</small></div>
+      <div class="sub eur">${eur(best[1].v)}<small>${esc(best[0])}${best[0] === tienda ? '<span class="ok-tag">aquí</span>' : ''}</small></div></li>`;
   }).join('');
 }
 
@@ -686,7 +781,7 @@ function loadOp(ean, el, still){
 
 /* ---------- Copia de seguridad ---------- */
 $('bkCopy').addEventListener('click', async () => {
-  const data = JSON.stringify({v: 1, shops, db, hist});
+  const data = JSON.stringify({v: 1, shops, db, hist, alias});
   $('backup').value = data;
   try { await navigator.clipboard.writeText(data); say('Datos copiados al portapapeles'); } catch(e) { $('backup').select(); say('Selecciona el texto y cópialo'); }
 });
@@ -695,11 +790,223 @@ $('bkLoad').addEventListener('click', () => {
     const d = JSON.parse($('backup').value);
     if (!d || !d.db) throw 0;
     confirmAsk('¿Sustituir tus datos por los de esta copia?', () => {
-      shops = d.shops || shops; db = d.db; hist = d.hist || [];
+      shops = d.shops || shops; db = d.db; hist = d.hist || []; alias = d.alias || {}; save(K.alias, alias);
       save(K.shops, shops); save(K.db, db); save(K.hist, hist);
       renderShops(); render(); say('Copia restaurada');
     });
   } catch(e) { say('Ese texto no es una copia válida'); }
+});
+
+/* ---------- Tickets (lectura con Gemini) ---------- */
+let tk = null;
+const getKey = () => { try { return localStorage.getItem(K.key) || ''; } catch(e) { return ''; } };
+function tkInit(){
+  const k = getKey();
+  $('tkKey').value = k;
+  if (!k) $('tkCfg').open = true;
+  let m = ''; try { m = localStorage.getItem(K.model) || ''; } catch(e) {}
+  $('tkModel').textContent = k ? (m ? 'Modelo: ' + m : 'El modelo se elige solo al leer el primer ticket') : '';
+}
+$('tkKeySave').addEventListener('click', () => {
+  const k = $('tkKey').value.trim();
+  try { localStorage.setItem(K.key, k); localStorage.removeItem(K.model); } catch(e) {}
+  $('tkMsg').textContent = k ? 'Clave guardada ✔' : 'Clave borrada';
+  if (k) $('tkCfg').open = false;
+  tkInit();
+});
+$('tkBtn').addEventListener('click', () => {
+  if (!getKey()) { $('tkCfg').open = true; $('tkMsg').textContent = 'Primero pega tu clave de Gemini (abajo).'; $('tkKey').focus(); return; }
+  $('tkFile').click();
+});
+
+/* Reduce la foto para enviarla más rápido (lado largo máx. 2400 px) */
+function shrink(file){
+  return new Promise((ok, ko) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      const s = Math.min(1, 2400 / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      ok(c.toDataURL('image/jpeg', 0.85).split(',')[1]);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); ko(new Error('No se pudo abrir la imagen')); };
+    img.src = url;
+  });
+}
+
+const GBASE = 'https://generativelanguage.googleapis.com/v1beta/';
+async function pickModel(key, force){
+  let m = ''; try { m = localStorage.getItem(K.model) || ''; } catch(e) {}
+  if (m && !force) return m;
+  m = 'gemini-flash-latest';
+  try {
+    const r = await fetch(GBASE + 'models?pageSize=200', {headers: {'x-goog-api-key': key}});
+    const j = await r.json();
+    const ver = n => (n.match(/gemini-([\d.]+)-flash$/) || [])[1];
+    const flash = (j.models || [])
+      .filter(x => (x.supportedGenerationMethods || []).includes('generateContent'))
+      .map(x => x.name.replace('models/', ''))
+      .filter(n => ver(n))
+      .sort((a, b) => parseFloat(ver(b)) - parseFloat(ver(a)));
+    if (flash.length) m = flash[0];
+  } catch(e) {}
+  try { localStorage.setItem(K.model, m); } catch(e) {}
+  return m;
+}
+
+const TK_PROMPT = `Eres un lector de tickets de supermercados españoles. Lee la imagen (o imágenes, en orden) del ticket y devuelve SOLO un JSON con esta forma:
+{"tienda":"nombre de la cadena (p. ej. Mercadona, Carrefour, Lidl)","fecha":"AAAA-MM-DD","total":número,"lineas":[{"texto":"texto de la línea tal cual aparece","nombre":"nombre probable del producto en español, sin abreviaturas","cantidad":número,"precio_unitario":número,"importe":número,"descuento":false}]}
+Reglas:
+- Números con punto decimal, sin símbolo de moneda.
+- Incluye todas las líneas de productos, en orden. Si una línea dice "2 x 1,25", cantidad 2, precio_unitario 1.25, importe 2.50.
+- Los productos a peso: cantidad 1 y precio_unitario igual al importe; añade el peso al "nombre" (p. ej. "Plátanos 1,25 kg").
+- Descuentos, promociones o vales: línea con importe negativo y "descuento": true.
+- No incluyas subtotales, IVA, forma de pago, entregado ni cambio.
+- Si un dato no se ve, usa null.`;
+
+async function readTicket(images){
+  const key = getKey();
+  const body = JSON.stringify({
+    contents: [{parts: [{text: TK_PROMPT}, ...images.map(d => ({inline_data: {mime_type: 'image/jpeg', data: d}}))]}],
+    generationConfig: {responseMimeType: 'application/json', temperature: 0}
+  });
+  const call = async m => fetch(GBASE + 'models/' + m + ':generateContent', {method: 'POST', headers: {'Content-Type': 'application/json', 'x-goog-api-key': key}, body});
+  let model = await pickModel(key);
+  let r = await call(model);
+  if (r.status === 404) { model = await pickModel(key, true); r = await call(model); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const msg = (j.error && j.error.message) || ('Error ' + r.status);
+    if (r.status === 400 || r.status === 403) throw new Error('Gemini rechazó la clave o la petición: ' + msg);
+    if (r.status === 429) throw new Error('Has llegado al límite gratuito de Gemini por ahora. Prueba en un rato.');
+    throw new Error(msg);
+  }
+  const txt = ((j.candidates || [])[0]?.content?.parts || []).map(p => p.text || '').join('').replace(/^```(json)?|```$/g, '').trim();
+  try { $('tkModel').textContent = 'Modelo: ' + model; } catch(e) {}
+  return JSON.parse(txt);
+}
+
+$('tkFile').addEventListener('change', async e => {
+  const files = [...e.target.files]; e.target.value = '';
+  if (!files.length) return;
+  $('tkReview').hidden = true;
+  $('tkMsg').innerHTML = '<span class="spin"></span>Preparando ' + (files.length > 1 ? files.length + ' fotos' : 'la foto') + '…';
+  try {
+    const imgs = [];
+    for (const f of files) imgs.push(await shrink(f));
+    $('tkMsg').innerHTML = '<span class="spin"></span>Gemini está leyendo el ticket… (unos segundos)';
+    const d = await readTicket(imgs);
+    tkStart(d);
+    $('tkMsg').textContent = '';
+  } catch(err) {
+    $('tkMsg').textContent = '⚠️ ' + (err.message || 'No se pudo leer el ticket');
+  }
+});
+
+/* Parecido entre el texto del ticket y un producto guardado (0 a 1) */
+const toks = s => norm(s).replace(/[^a-z0-9ñ ]/g, ' ').split(/\s+/).filter(w => w.length >= 3 && !/^\d+$/.test(w));
+function score(line, p){
+  const a = [...new Set([...toks(line.txt), ...toks(line.guess)])];
+  const b = toks((p.n || '') + ' ' + (p.q || ''));
+  if (!a.length || !b.length) return 0;
+  let hit = 0;
+  for (const w of a) if (b.some(x => x.startsWith(w) || w.startsWith(x))) hit++;
+  return hit / Math.min(a.length, b.length + 1);
+}
+function matchShop(name){
+  const n = norm(name);
+  if (!n) return cart.tienda;
+  return shops.find(s => norm(s) === n) || shops.find(s => n.includes(norm(s)) || norm(s).includes(n)) || String(name).trim();
+}
+
+function tkStart(d){
+  const shop = matchShop(d.tienda);
+  const fecha = /^\d{4}-\d{2}-\d{2}$/.test(d.fecha || '') ? d.fecha : today();
+  const pn = v => typeof v === 'number' ? v : parsePrice(v);
+  const lines = (d.lineas || []).map(l => {
+    const imp = pn(l.importe), c = Math.max(1, Math.round(pn(l.cantidad) || 1));
+    let v = pn(l.precio_unitario);
+    if (v === null || v === undefined || isNaN(v)) v = imp !== null ? imp / c : 0;
+    const desc = !!l.descuento || (imp !== null && imp < 0);
+    return {txt: String(l.texto || l.nombre || '').trim(), guess: String(l.nombre || '').trim(), c, v: Math.round(v * 100) / 100, imp: imp, desc, m: ''};
+  }).filter(l => l.txt);
+  tk = {shop, fecha, total: pn(d.total), lines};
+  autoMatch();
+  $('tkShop').innerHTML = (shops.includes(shop) ? '' : `<option>${esc(shop)}</option>`) + shops.map(s => `<option>${esc(s)}</option>`).join('');
+  $('tkShop').value = shop;
+  $('tkDate').value = fecha;
+  $('tkReview').hidden = false;
+  renderTk();
+  $('tkReview').scrollIntoView({behavior: 'smooth', block: 'start'});
+}
+function autoMatch(){
+  const al = alias[tk.shop] || {};
+  for (const l of tk.lines) {
+    if (l.desc) { l.m = ''; continue; }
+    const a = al[norm(l.txt)];
+    if (a && db[a]) { l.m = a; l.auto = 'recordado'; continue; }
+    const sc = Object.entries(db).map(([e, p]) => [e, score(l, p)]).sort((x, y) => y[1] - x[1]);
+    if (sc[0] && sc[0][1] >= 0.75 && (!sc[1] || sc[1][1] < sc[0][1])) { l.m = sc[0][0]; l.auto = 'sugerido'; }
+    else { l.m = ''; l.auto = ''; }
+  }
+}
+function renderTk(){
+  const sum = tk.lines.reduce((a, l) => a + (l.desc ? (l.imp || 0) : l.v * l.c), 0);
+  const okTotal = tk.total === null || tk.total === undefined || Math.abs(sum - tk.total) < 0.02;
+  const matched = tk.lines.filter(l => l.m).length, prods = tk.lines.filter(l => !l.desc).length;
+  $('tkCheck').innerHTML = `<div class="hero">Total del ticket<b class="eur">${eur(tk.total ?? sum)}</b>${okTotal ? `Las líneas suman lo mismo ✔ · ${matched} de ${prods} emparejadas` : `Las líneas suman ${eur(sum)}: revisa algún precio · ${matched} de ${prods} emparejadas`}</div>`;
+  const all = Object.entries(db).sort((a, b) => (a[1].n || '').localeCompare(b[1].n || '', 'es'));
+  const opt = ([e, p], sel) => `<option value="${esc(e)}"${sel === e ? ' selected' : ''}>${esc(p.n || 'Sin nombre')}${p.q ? ' · ' + esc(p.q) : ''}</option>`;
+  $('tkLines').innerHTML = tk.lines.map((l, k) => {
+    if (l.desc) return `<li class="tl desc"><div class="tt">${esc(l.txt)}<small>Descuento</small></div><div class="tr"><b class="eur">${eur(l.imp)}</b></div></li>`;
+    const sug = all.map(x => [x, score(l, x[1])]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 5).map(x => x[0]);
+    const rest = all.filter(x => !sug.includes(x));
+    return `<li class="tl">
+      <div class="tt">${esc(l.txt)}${l.guess && norm(l.guess) !== norm(l.txt) ? `<small>${esc(l.guess)}</small>` : ''}</div>
+      <div class="tr"><input data-c="${k}" inputmode="numeric" value="${l.c}" aria-label="Cantidad"> × <input class="pv eur" data-v="${k}" inputmode="decimal" value="${num(l.v)}" aria-label="Precio unitario"> €<b class="eur">${eur(l.v * l.c)}</b></div>
+      <select data-m="${k}" class="${l.m ? 'm' : ''}" aria-label="Producto">
+        <option value="">— Sin emparejar (solo en el ticket)</option>
+        <option value="__new"${l.m === '__new' ? ' selected' : ''}>+ Crear producto nuevo: ${esc(l.guess || l.txt)}</option>
+        ${sug.length ? `<optgroup label="Parecidos">${sug.map(x => opt(x, l.m)).join('')}</optgroup>` : ''}
+        ${rest.length ? `<optgroup label="Todos mis productos">${rest.map(x => opt(x, l.m)).join('')}</optgroup>` : ''}
+      </select>
+      ${l.auto && l.m ? `<small style="color:var(--mute)">${l.auto === 'recordado' ? 'Emparejado como la última vez' : 'Sugerencia automática: compruébala'}</small>` : ''}
+    </li>`;
+  }).join('') || '<li class="empty">Gemini no encontró líneas de productos en la foto.</li>';
+}
+$('tkLines').addEventListener('change', e => {
+  const t = e.target, l = tk && tk.lines[+(t.dataset.c ?? t.dataset.v ?? t.dataset.m)];
+  if (!l) return;
+  if (t.dataset.c !== undefined) l.c = Math.max(1, parseInt(t.value) || 1);
+  if (t.dataset.v !== undefined) { const v = parsePrice(t.value); if (v !== null) l.v = v; }
+  if (t.dataset.m !== undefined) { l.m = t.value; l.auto = ''; }
+  renderTk();
+});
+$('tkShop').addEventListener('change', e => { tk.shop = e.target.value; autoMatch(); renderTk(); });
+$('tkDate').addEventListener('change', e => { if (e.target.value) tk.fecha = e.target.value; });
+$('tkCancel').addEventListener('click', () => confirmAsk('¿Descartar este ticket?', () => { tk = null; $('tkReview').hidden = true; }));
+$('tkSave').addEventListener('click', () => {
+  if (!tk) return;
+  const t = tk.shop, f = tk.fecha;
+  if (!shops.includes(t)) { shops.push(t); save(K.shops, shops); renderShops(); }
+  alias[t] = alias[t] || {};
+  const items = [];
+  tk.lines.forEach((l, k) => {
+    if (l.desc) return;
+    let key = l.m || null;
+    if (key === '__new') { key = 'x' + Date.now().toString(36) + k; db[key] = {n: l.guess || l.txt, p: {}, h: []}; }
+    if (key && db[key]) { remember(key, null, l.v, undefined, t, f); alias[t][norm(l.txt)] = key; }
+    items.push({ean: key, n: key && db[key] ? db[key].n : (l.guess || l.txt), q: key && db[key] ? db[key].q || '' : '', v: l.v, c: l.c});
+  });
+  save(K.alias, alias); save(K.db, db);
+  const sum = tk.lines.reduce((a, l) => a + (l.desc ? (l.imp || 0) : l.v * l.c), 0);
+  hist.unshift({f, t, total: Math.round((tk.total ?? sum) * 100) / 100, src: 'ticket', items});
+  save(K.hist, hist);
+  tk = null; $('tkReview').hidden = true; $('tkMsg').textContent = 'Ticket guardado ✔';
+  render();
+  show('comparar'); $('cmpSrc').value = '0'; renderCompare();
 });
 
 let sayT;
@@ -712,7 +1019,7 @@ save(K.db, db);
 if (!shops.includes(cart.tienda)) cart.tienda = shops[0];
 renderShops(); render();
 let startTab = 'cesta'; try { startTab = localStorage.getItem('micesta.v1.tab') || 'cesta'; } catch(e) {}
-show(['cesta', 'productos', 'comparar'].includes(startTab) ? startTab : 'cesta');
+show(['cesta', 'productos', 'comparar', 'tickets'].includes(startTab) ? startTab : 'cesta');
 }
 </script>
 </body>
