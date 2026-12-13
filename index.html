@@ -166,6 +166,8 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
     </div>
     <label for="shName">Producto</label>
     <input id="shName" placeholder="Nombre del producto" autocomplete="off">
+    <label for="shFmt">Formato</label>
+    <input id="shFmt" placeholder="Ej.: 1 l, 500 g, 6 x 33 cl" autocomplete="off">
     <div class="pr">
       <div>
         <label for="shPvp">Precio (PVP)</label>
@@ -212,6 +214,16 @@ const parsePrice = s => {
   const v = parseFloat(s);
   return isFinite(v) && v >= 0 ? Math.round(v * 100) / 100 : null;
 };
+/* Precio por kilo o litro a partir del formato: "500 g", "1,5 l", "6 x 33 cl" */
+const unitPrice = (q, v) => {
+  if (!q || !v) return '';
+  const m = String(q).toLowerCase().replace(/(\d),(\d)/g, '$1.$2').match(/(?:(\d+)\s*[x×]\s*)?(\d+(?:\.\d+)?)\s*(kg|gr|g|lt|l|cl|ml)\b/);
+  if (!m) return '';
+  const n = (+m[1] || 1) * (+m[2]);
+  const f = {kg: [1, 'kg'], gr: [.001, 'kg'], g: [.001, 'kg'], lt: [1, 'l'], l: [1, 'l'], cl: [.01, 'l'], ml: [.001, 'l']}[m[3]];
+  const base = n * f[0];
+  return base > 0 ? eur(v / base) + '/' + f[1] : '';
+};
 const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); };
 const dmy = f => { if (!f) return ''; const [y,m,d] = f.split('-'); return d + '/' + m + '/' + y.slice(2); };
 
@@ -248,7 +260,7 @@ function render(){
   $('foot').style.display = items.length ? 'flex' : 'none';
   $('list').innerHTML = items.length ? items.map((i, k) => `
     <li class="it">
-      <div class="n" data-edit="${k}">${esc(i.n || 'Producto sin nombre')}<small>${i.ean ? esc(i.ean) : 'sin código'}${i.v === 0 ? ' · <b style="color:var(--red)">falta precio</b>' : ''}</small></div>
+      <div class="n" data-edit="${k}">${esc(i.n || 'Producto sin nombre')}<small>${[i.q, unitPrice(i.q, i.v)].filter(Boolean).map(esc).join(' · ') || (i.ean ? esc(i.ean) : 'sin código')}${i.v === 0 ? ' · <b style="color:var(--red)">falta precio</b>' : ''}</small></div>
       <div class="sub eur">${eur(i.v * i.c)}</div>
       <div class="ctl">
         <div class="qty"><button data-minus="${k}" aria-label="Menos">−</button><span>${i.c}</span><button data-plus="${k}" aria-label="Más">+</button></div>
@@ -278,10 +290,11 @@ $('list').addEventListener('change', e => {
   save(K.cart, cart); render();
 });
 
-function remember(ean, n, v){
+function remember(ean, n, v, q){
   if (!ean) return;
   const p = db[ean] || (db[ean] = {n: n, p: {}});
   if (n) p.n = n;
+  if (q !== undefined) p.q = q;
   if (v > 0) p.p[cart.tienda] = {v: v, f: today()};
   save(K.db, db);
 }
@@ -293,6 +306,7 @@ function openSheet(ctx){
   $('shEan').textContent = ctx.ean ? 'Código ' + ctx.ean : 'Producto sin código';
   $('shLook').textContent = ctx.look || '';
   $('shName').value = ctx.n || '';
+  $('shFmt').value = ctx.q || '';
   $('shPvp').value = ctx.v ? num(ctx.v) : '';
   $('shQty').textContent = ctx.c || 1;
   $('shImg').hidden = !ctx.img; if (ctx.img) $('shImg').src = ctx.img;
@@ -315,23 +329,24 @@ $('shDel').addEventListener('click', () => { cart.items.splice(sheetCtx.edit, 1)
 $('sheetForm').addEventListener('submit', e => {
   e.preventDefault();
   const n = $('shName').value.trim();
+  const q = $('shFmt').value.trim();
   let v = parsePrice($('shPvp').value);
   if (v === null) v = 0;
   const c = +$('shQty').textContent || 1;
   const ean = sheetCtx.ean || null;
   if (sheetCtx.edit !== undefined) {
-    Object.assign(cart.items[sheetCtx.edit], {n, v, c});
+    Object.assign(cart.items[sheetCtx.edit], {n, q, v, c});
   } else {
     const same = ean && cart.items.find(i => i.ean === ean && i.v === v);
-    if (same) same.c += c; else cart.items.unshift({ean, n, v, c});
+    if (same) { same.c += c; same.q = q; } else cart.items.unshift({ean, n, q, v, c});
   }
-  remember(ean, n, v);
+  remember(ean, n, v, q);
   save(K.cart, cart); $('sheet').close(); render();
   say(v ? `Añadido: ${n || 'producto'} · ${eur(v * c)}` : 'Añadido sin precio: puedes ponerlo luego en la cesta');
 });
 function editItem(k){
   const i = cart.items[k];
-  openSheet({ean: i.ean, n: i.n, v: i.v, c: i.c, edit: k, img: i.ean && db[i.ean] && db[i.ean].img});
+  openSheet({ean: i.ean, n: i.n, q: i.q, v: i.v, c: i.c, edit: k, img: i.ean && db[i.ean] && db[i.ean].img});
 }
 
 /* ---------- Búsqueda de un código ---------- */
@@ -342,7 +357,7 @@ async function lookup(ean){
   const known = db[ean];
   const here = known && known.p[cart.tienda];
   const other = known && Object.values(known.p).sort((a, b) => b.f.localeCompare(a.f))[0];
-  const ctx = {ean, n: known && known.n, img: known && known.img, v: here ? here.v : null,
+  const ctx = {ean, n: known && known.n, q: known && known.q, img: known && known.img, v: here ? here.v : null,
     look: here ? `Último precio aquí: ${dmy(here.f)}` : (other ? 'Sin precio en esta tienda todavía' : '')};
   if (ctx.n) return openSheet(ctx);
   ctx.look = 'Buscando el producto…';
@@ -355,8 +370,9 @@ async function lookup(ean){
     if (sheetCtx !== ctx) return;
     if (j && j.status === 1 && j.product) {
       const p = j.product;
-      const name = [p.product_name_es || p.product_name, p.brands && p.brands.split(',')[0], p.quantity].filter(Boolean).join(' · ');
+      const name = [p.product_name_es || p.product_name, p.brands && p.brands.split(',')[0]].filter(Boolean).join(' · ');
       if (!$('shName').value) $('shName').value = name;
+      if (!$('shFmt').value && p.quantity) $('shFmt').value = p.quantity;
       if (p.image_small_url) { $('shImg').src = p.image_small_url; $('shImg').hidden = false; db[ean] = db[ean] || {n: name, p: {}}; db[ean].img = p.image_small_url; save(K.db, db); }
       $('shLook').textContent = 'Encontrado en Open Food Facts';
     } else {
