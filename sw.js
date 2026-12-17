@@ -1,7 +1,7 @@
 /* Mi Cesta — service worker: la app funciona sin conexión.
    La página se pide primero a la red (para recibir las actualizaciones) y, si no hay conexión, se usa la copia guardada.
    Las consultas a Open Food Facts, Open Prices y Gemini nunca se guardan. */
-const CACHE = 'micesta-v1';
+const CACHE = 'micesta-v2';
 const SHELL = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './apple-touch-icon.png',
   'https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js'];
 
